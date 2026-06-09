@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calorie Log</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f13; color: #f0ede8; font-family: Georgia, 'Times New Roman', serif; min-height: 100vh; padding-bottom: 90px; }
+
+  .header { padding: 28px 20px 16px; border-bottom: 1px solid #1e1e28; display: flex; align-items: center; justify-content: space-between; }
+  .header-left .subtitle { font-size: 11px; letter-spacing: 4px; color: #666; text-transform: uppercase; margin-bottom: 4px; }
+  .header-left .title { font-size: 22px; font-weight: bold; }
+  .goal-badge { background: #1a1a24; border-radius: 10px; padding: 6px 14px; font-size: 12px; color: #888; border: 1px solid #2a2a36; }
+
+  .date-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 14px 20px; border-bottom: 1px solid #1e1e28; scrollbar-width: none; }
+  .date-tabs::-webkit-scrollbar { display: none; }
+  .date-tab-wrap { position: relative; flex-shrink: 0; }
+  .date-tab { padding: 8px 30px 8px 14px; border-radius: 20px; border: 1px solid #2a2a36; background: #1a1a24; color: #888; font-size: 12px; cursor: pointer; white-space: nowrap; font-family: inherit; text-align: left; }
+  .date-tab.active { border-color: #c9a96e; background: rgba(201,169,110,0.09); color: #c9a96e; font-weight: bold; }
+  .date-tab .tab-kcal { font-size: 10px; margin-top: 2px; color: #555; }
+  .date-tab.active .tab-kcal { color: rgba(201,169,110,0.6); }
+  .delete-day { position: absolute; top: 5px; right: 8px; background: none; border: none; color: #555; font-size: 13px; cursor: pointer; line-height: 1; padding: 0; }
+  .add-day-btn { flex-shrink: 0; padding: 8px 14px; border-radius: 20px; border: 1px dashed #333; background: transparent; color: #555; font-size: 12px; cursor: pointer; font-family: inherit; }
+
+  .summary { display: flex; align-items: center; gap: 24px; padding: 24px 20px; border-bottom: 1px solid #1e1e28; }
+  .ring-wrap { position: relative; width: 128px; height: 128px; flex-shrink: 0; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-kcal { font-size: 26px; font-weight: bold; line-height: 1; }
+  .ring-label { font-size: 10px; color: #666; letter-spacing: 1px; margin-top: 3px; }
+  .summary-right { flex: 1; }
+  .summary-date { font-size: 11px; color: #666; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .summary-remaining { font-size: 13px; margin-bottom: 10px; }
+  .stats-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .stat-box { flex: 1; background: #1a1a24; border-radius: 10px; padding: 8px 10px; border: 1px solid #2a2a36; text-align: center; }
+  .stat-box.clickable { cursor: pointer; }
+  .stat-label { font-size: 10px; color: #666; letter-spacing: 1px; text-transform: uppercase; }
+  .stat-val { font-size: 16px; font-weight: bold; }
+  .progress-box { background: #1a1a24; border-radius: 10px; padding: 8px 14px; border: 1px solid #2a2a36; }
+  .progress-header { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-bottom: 5px; }
+  .progress-track { background: #2a2a36; border-radius: 4px; height: 5px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+
+  .meals { padding: 20px 20px 0; }
+  .meal-group { margin-bottom: 20px; }
+  .meal-group-label { font-size: 10px; letter-spacing: 3px; color: #c9a96e; text-transform: uppercase; margin-bottom: 8px; }
+  .meal-item { display: flex; align-items: center; background: #1a1a24; border-radius: 10px; padding: 12px 14px; margin-bottom: 6px; border: 1px solid #2a2a36; }
+  .meal-name { flex: 1; font-size: 13px; color: #f0ede8; line-height: 1.4; }
+  .meal-kcal { font-size: 15px; font-weight: bold; color: #c9a96e; margin-right: 12px; }
+  .meal-btn { background: none; border: none; color: #555; cursor: pointer; font-size: 14px; padding: 0 4px; }
+  .meal-subtotal { text-align: right; font-size: 11px; color: #555; padding-right: 4px; }
+  .empty-state { text-align: center; color: #444; padding: 40px 0; font-size: 14px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: flex-end; z-index: 100; }
+  .modal { width: 100%; background: #161620; border-radius: 20px 20px 0 0; padding: 24px 20px 40px; border: 1px solid #2a2a36; }
+  .modal-title { font-size: 14px; font-weight: bold; margin-bottom: 18px; }
+  .modal-subtitle { font-size: 12px; color: #666; margin-bottom: 18px; margin-top: -10px; }
+  .field-label { font-size: 11px; color: #666; margin-bottom: 6px; letter-spacing: 2px; text-transform: uppercase; }
+  .field { margin-bottom: 14px; }
+  .time-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .time-btn { padding: 6px 14px; border-radius: 16px; border: 1px solid #2a2a36; background: #1a1a24; color: #888; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .time-btn.active { border-color: #c9a96e; background: rgba(201,169,110,0.13); color: #c9a96e; }
+  input[type="text"], input[type="number"] { width: 100%; background: #1a1a24; border: 1px solid #2a2a36; border-radius: 10px; padding: 10px 14px; color: #f0ede8; font-size: 14px; outline: none; font-family: inherit; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 6px; }
+  .btn-cancel { flex: 1; padding: 12px; border-radius: 12px; border: 1px solid #2a2a36; background: #1a1a24; color: #888; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .btn-primary { flex: 2; padding: 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; }
+
+  .fab { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%; background: #c9a96e; border: none; font-size: 24px; cursor: pointer; box-shadow: 0 4px 20px rgba(201,169,110,0.27); display: flex; align-items: center; justify-content: center; color: #0f0f13; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="subtitle">Daily Tracker</div>
+    <div class="title">Calorie Log</div>
+  </div>
+  <div class="goal-badge">Goal: 1800 kcal</div>
+</div>
+
+<div class="date-tabs" id="dateTabs"></div>
+
+<div class="summary">
+  <div class="ring-wrap">
+    <svg width="128" height="128">
+      <circle cx="64" cy="64" r="54" fill="none" stroke="#1e1e28" stroke-width="10"/>
+      <circle id="ringArc" cx="64" cy="64" r="54" fill="none" stroke="#60a5fa" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 339.3"/>
+    </svg>
+    <div class="ring-center">
+      <div class="ring-kcal" id="ringKcal">0</div>
+      <div class="ring-label">KCAL</div>
+    </div>
+  </div>
+  <div class="summary-right">
+    <div class="summary-date" id="summaryDate"></div>
+    <div class="summary-remaining" id="summaryRemaining"></div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-label">Eaten</div><div class="stat-val" id="statEaten" style="color:#c9a96e">0</div></div>
+      <div class="stat-box clickable" onclick="openBurned()"><div class="stat-label">Burned 🔥</div><div class="stat-val" id="statBurned" style="color:#60a5fa">—</div></div>
+      <div class="stat-box"><div class="stat-label">Net</div><div class="stat-val" id="statNet">0</div></div>
+    </div>
+    <div class="progress-box">
+      <div class="progress-header"><span>Net vs goal</span><span id="progressPct">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%;background:#22c55e"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="meals" id="mealList"></div>
+
+<!-- Burned modal -->
+<div class="modal-backdrop" id="burnedModal" style="display:none">
+  <div class="modal">
+    <div class="modal-title" style="color:#60a5fa">🔥 Calories Burned</div>
+    <div class="modal-subtitle" id="burnedDateLabel"></div>
+    <div class="field">
+      <div class="field-label">Garmin Total</div>
+      <input type="number" id="burnedInput" placeholder="e.g. 2200">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeBurned()">Cancel</button>
+      <button class="btn-primary" style="background:#60a5fa;color:#0f0f13" onclick="saveBurned()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit meal modal -->
+<div class="modal-backdrop" id="mealModal" style="display:none">
+  <div class="modal">
+    <div class="modal-title" id="mealModalTitle" style="color:#c9a96e">Add meal</div>
+    <div class="field">
+      <div class="field-label">When</div>
+      <div class="time-btns" id="timeBtns"></div>
+    </div>
+    <div class="field">
+      <div class="field-label">What</div>
+      <input type="text" id="mealName" placeholder="e.g. Oats with banana">
+    </div>
+    <div class="field">
+      <div class="field-label">Calories (kcal)</div>
+      <input type="number" id="mealKcal" placeholder="e.g. 350">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeMeal()">Cancel</button>
+      <button class="btn-primary" id="mealSaveBtn" style="background:#c9a96e;color:#0f0f13" onclick="saveMeal()">Add meal</button>
+    </div>
+  </div>
+</div>
+
+<button class="fab" onclick="openAddMeal()">+</button>
+
+<script>
+const DAILY_GOAL = 1800;
+const TIMES = ["Breakfast", "Snack", "Lunch", "Dinner"];
+const STORAGE_KEY = "calorie_log_v1";
+
+const INITIAL_DATA = {
+  "2026-06-07": {
+    burned: 2400,
+    meals: [
+      { id: 1, time: "Breakfast", name: "Quarter oat cake", kcal: 90 },
+      { id: 2, time: "Lunch", name: "Braised chicken + white rice + bok choy + carrots", kcal: 650 },
+      { id: 3, time: "Snack", name: "Kiwi", kcal: 45 },
+      { id: 4, time: "Snack", name: "Nut mix", kcal: 120 },
+      { id: 5, time: "Snack", name: "Ginger juice", kcal: 60 },
+      { id: 6, time: "Dinner", name: "Pan-fried dumplings + turkey mince + zucchini + omelette", kcal: 660 }
+    ]
+  },
+  "2026-06-08": {
+    burned: 2200,
+    meals: [
+      { id: 1, time: "Breakfast", name: "Petite suisse", kcal: 60 },
+      { id: 2, time: "Breakfast", name: "Pain au chocolat", kcal: 280 },
+      { id: 3, time: "Lunch", name: "Rice + butter chicken", kcal: 805 },
+      { id: 4, time: "Lunch", name: "Apple", kcal: 70 },
+      { id: 5, time: "Lunch", name: "Salmon + quinoa + broccoli + lime", kcal: 805 },
+      { id: 6, time: "Lunch", name: "Apple + banana + Danone yogurt", kcal: 220 },
+      { id: 7, time: "Snack", name: "Apple", kcal: 70 },
+      { id: 8, time: "Snack", name: "Banana", kcal: 90 },
+      { id: 9, time: "Dinner", name: "Seafood boil — prawns, potatoes, corn, octopus, chicken saucisse, beer sauce + beetroot", kcal: 835 }
+    ]
+  }
+};
+
+// Load data
+let data = {};
+try {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  data = stored ? JSON.parse(stored) : JSON.parse(JSON.stringify(INITIAL_DATA));
+  if (!stored) save();
+} catch { data = JSON.parse(JSON.stringify(INITIAL_DATA)); }
+
+let selectedDate = Object.keys(data).sort((a,b) => b.localeCompare(a))[0] || today();
+let editId = null;
+let selectedTime = "Lunch";
+
+function today() { return new Date().toISOString().split("T")[0]; }
+function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {} }
+function formatDate(d) {
+  const dt = new Date(d + "T12:00:00");
+  return dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+function totalKcal(meals) { return meals.reduce((s,m) => s + m.kcal, 0); }
+function getRingColor(pct) {
+  if (pct >= 1.1) return "#ef4444";
+  if (pct >= 0.9) return "#f97316";
+  if (pct >= 0.6) return "#22c55e";
+  return "#60a5fa";
+}
+
+function render() {
+  renderTabs();
+  renderSummary();
+  renderMeals();
+}
+
+function renderTabs() {
+  const container = document.getElementById("dateTabs");
+  const dates = Object.keys(data).sort((a,b) => b.localeCompare(a));
+  container.innerHTML = "";
+  dates.forEach(d => {
+    const t = totalKcal(data[d].meals);
+    const isActive = d === selectedDate;
+    const wrap = document.createElement("div");
+    wrap.className = "date-tab-wrap";
+    wrap.innerHTML = `
+      <button class="date-tab ${isActive ? 'active' : ''}" onclick="selectDate('${d}')">
+        <div>${formatDate(d)}</div>
+        <div class="tab-kcal">${t} kcal</div>
+      </button>
+      <button class="delete-day" onclick="deleteDay('${d}', event)">×</button>`;
+    container.appendChild(wrap);
+  });
+  const addBtn = document.createElement("button");
+  addBtn.className = "add-day-btn";
+  addBtn.textContent = "+ Today";
+  addBtn.onclick = addToday;
+  container.appendChild(addBtn);
+}
+
+function renderSummary() {
+  const day = data[selectedDate] || { meals: [], burned: 0 };
+  const total = totalKcal(day.meals);
+  const burned = day.burned || 0;
+  const net = total - burned;
+  const pct = total / DAILY_GOAL;
+  const color = getRingColor(pct);
+  const circ = 2 * Math.PI * 54;
+  const dash = circ * Math.min(pct, 1);
+
+  document.getElementById("ringArc").setAttribute("stroke-dasharray", `${dash} ${circ}`);
+  document.getElementById("ringArc").setAttribute("stroke", color);
+  document.getElementById("ringKcal").textContent = total;
+  document.getElementById("ringKcal").style.color = color;
+  document.getElementById("summaryDate").textContent = formatDate(selectedDate);
+
+  const remaining = DAILY_GOAL - net;
+  const remEl = document.getElementById("summaryRemaining");
+  remEl.textContent = remaining >= 0 ? `${remaining} kcal net remaining` : `${Math.abs(remaining)} kcal over net goal`;
+  remEl.style.color = remaining >= 0 ? "#22c55e" : "#ef4444";
+
+  document.getElementById("statEaten").textContent = total;
+  document.getElementById("statBurned").textContent = burned || "—";
+  document.getElementById("statNet").textContent = net;
+  document.getElementById("statNet").style.color = net <= DAILY_GOAL ? "#22c55e" : "#ef4444";
+
+  const netPct = Math.round((net / DAILY_GOAL) * 100);
+  document.getElementById("progressPct").textContent = netPct + "%";
+  const fill = document.getElementById("progressFill");
+  fill.style.width = Math.min(Math.max(netPct, 0), 100) + "%";
+  fill.style.background = net <= DAILY_GOAL ? "#22c55e" : "#ef4444";
+}
+
+function renderMeals() {
+  const container = document.getElementById("mealList");
+  const day = data[selectedDate] || { meals: [] };
+  container.innerHTML = "";
+  const groups = TIMES.map(t => ({ time: t, items: day.meals.filter(m => m.time === t) })).filter(g => g.items.length > 0);
+  if (groups.length === 0) {
+    container.innerHTML = '<div class="empty-state">No meals logged yet</div>';
+    return;
+  }
+  groups.forEach(g => {
+    const div = document.createElement("div");
+    div.className = "meal-group";
+    div.innerHTML = `<div class="meal-group-label">${g.time}</div>`;
+    g.items.forEach(m => {
+      const item = document.createElement("div");
+      item.className = "meal-item";
+      item.innerHTML = `
+        <div class="meal-name">${m.name}</div>
+        <div class="meal-kcal">${m.kcal}</div>
+        <button class="meal-btn" onclick="startEdit(${m.id})">✏️</button>
+        <button class="meal-btn" onclick="deleteItem(${m.id})">🗑</button>`;
+      div.appendChild(item);
+    });
+    const sub = document.createElement("div");
+    sub.className = "meal-subtotal";
+    sub.textContent = `Subtotal: ${totalKcal(g.items)} kcal`;
+    div.appendChild(sub);
+    container.appendChild(div);
+  });
+}
+
+function selectDate(d) { selectedDate = d; render(); }
+function deleteDay(d, e) {
+  e.stopPropagation();
+  delete data[d];
+  save();
+  const dates = Object.keys(data).sort((a,b) => b.localeCompare(a));
+  selectedDate = dates[0] || today();
+  render();
+}
+function addToday() {
+  const d = today();
+  if (!data[d]) { data[d] = { meals: [], burned: 0 }; save(); }
+  selectedDate = d;
+  render();
+}
+function deleteItem(id) {
+  const day = data[selectedDate];
+  if (!day) return;
+  day.meals = day.meals.filter(m => m.id !== id);
+  save(); render();
+}
+
+// Burned modal
+function openBurned() {
+  document.getElementById("burnedDateLabel").textContent = "Enter your Garmin total for " + formatDate(selectedDate);
+  document.getElementById("burnedInput").value = (data[selectedDate]?.burned) || "";
+  document.getElementById("burnedModal").style.display = "flex";
+}
+function closeBurned() { document.getElementById("burnedModal").style.display = "none"; }
+function saveBurned() {
+  const val = parseInt(document.getElementById("burnedInput").value);
+  if (isNaN(val)) return;
+  if (!data[selectedDate]) data[selectedDate] = { meals: [], burned: 0 };
+  data[selectedDate].burned = val;
+  save(); render(); closeBurned();
+}
+
+// Meal modal
+function openAddMeal() {
+  editId = null;
+  selectedTime = "Lunch";
+  document.getElementById("mealModalTitle").textContent = "Add meal";
+  document.getElementById("mealSaveBtn").textContent = "Add meal";
+  document.getElementById("mealName").value = "";
+  document.getElementById("mealKcal").value = "";
+  renderTimeBtns();
+  document.getElementById("mealModal").style.display = "flex";
+}
+function startEdit(id) {
+  const day = data[selectedDate];
+  if (!day) return;
+  const m = day.meals.find(x => x.id === id);
+  if (!m) return;
+  editId = id;
+  selectedTime = m.time;
+  document.getElementById("mealModalTitle").textContent = "Edit meal";
+  document.getElementById("mealSaveBtn").textContent = "Save changes";
+  document.getElementById("mealName").value = m.name;
+  document.getElementById("mealKcal").value = m.kcal;
+  renderTimeBtns();
+  document.getElementById("mealModal").style.display = "flex";
+}
+function renderTimeBtns() {
+  const container = document.getElementById("timeBtns");
+  container.innerHTML = "";
+  TIMES.forEach(t => {
+    const btn = document.createElement("button");
+    btn.className = "time-btn" + (t === selectedTime ? " active" : "");
+    btn.textContent = t;
+    btn.onclick = () => { selectedTime = t; renderTimeBtns(); };
+    container.appendChild(btn);
+  });
+}
+function closeMeal() { document.getElementById("mealModal").style.display = "none"; editId = null; }
+function saveMeal() {
+  const name = document.getElementById("mealName").value.trim();
+  const kcal = parseInt(document.getElementById("mealKcal").value);
+  if (!name || isNaN(kcal)) return;
+  if (!data[selectedDate]) data[selectedDate] = { meals: [], burned: 0 };
+  const day = data[selectedDate];
+  if (editId !== null) {
+    day.meals = day.meals.map(m => m.id === editId ? { ...m, time: selectedTime, name, kcal } : m);
+  } else {
+    day.meals.push({ id: Date.now(), time: selectedTime, name, kcal });
+  }
+  save(); render(); closeMeal();
+}
+
+render();
+</script>
+</body>
+</html>
